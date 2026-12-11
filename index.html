@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>RYDR Wrap 2026 — Dummy Animated</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <style>
     :root {
       --bg-dark: #0b1f14;
@@ -412,6 +413,7 @@
     let rafId = null;
     let countRafId = null;
     let fillEls = [];
+    let isExporting = false;
 
     function formatIdNumber(num) {
       return Math.round(num).toLocaleString("id-ID");
@@ -560,136 +562,56 @@
         `Slide ${currentIndex + 1} / ${slides.length}${isPaused ? " (Paused)" : ""}`;
     }
 
-    function exportSlidePng() {
-      const s = slides[currentIndex];
-      const canvas = document.createElement("canvas");
-      canvas.width = 720;
-      canvas.height = 1280;
-      const ctx = canvas.getContext("2d");
-      const margin = 56;
-      const isLime = s.theme === "lime";
-      const background = isLime ? "#b8e956" : "#0b1f14";
-      const foreground = isLime ? "#0b1f14" : "#f4f8ef";
-      const accent = isLime ? "#0b1f14" : "#b8e956";
-
-      const roundedRect = (x, y, width, height, radius) => {
-        ctx.beginPath();
-        ctx.roundRect(x, y, width, height, radius);
-      };
-      const drawWrappedText = (text, x, y, maxWidth, lineHeight) => {
-        const words = text.split(/\s+/);
-        let line = "";
-        for (const word of words) {
-          const candidate = line ? `${line} ${word}` : word;
-          if (line && ctx.measureText(candidate).width > maxWidth) {
-            ctx.fillText(line, x, y);
-            line = word;
-            y += lineHeight;
-          } else {
-            line = candidate;
-          }
-        }
-        if (line) ctx.fillText(line, x, y);
-      };
-
-      ctx.fillStyle = background;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Soft background accents mirror the ambient shapes in the HTML stage.
-      const glow = ctx.createRadialGradient(590, 250, 15, 590, 250, 290);
-      glow.addColorStop(0, isLime ? "rgba(255,255,255,.48)" : "rgba(184,233,86,.30)");
-      glow.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = glow;
-      ctx.fillRect(250, 0, 470, 560);
-      const lowerGlow = ctx.createRadialGradient(100, 980, 10, 100, 980, 300);
-      lowerGlow.addColorStop(0, isLime ? "rgba(124,179,34,.35)" : "rgba(47,125,75,.45)");
-      lowerGlow.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = lowerGlow;
-      ctx.fillRect(0, 650, 440, 500);
-
-      // Progress indicators and brand header.
-      const barGap = 12;
-      const barWidth = (canvas.width - margin * 2 - barGap * (slides.length - 1)) / slides.length;
-      for (let index = 0; index < slides.length; index++) {
-        roundedRect(margin + index * (barWidth + barGap), 58, barWidth, 8, 4);
-        ctx.fillStyle = "rgba(128,128,128,.34)";
-        ctx.fill();
-        if (index <= currentIndex) {
-          roundedRect(margin + index * (barWidth + barGap), 58, barWidth, 8, 4);
-          ctx.fillStyle = foreground;
-          ctx.fill();
-        }
-      }
-
-      ctx.fillStyle = foreground;
-      ctx.font = "800 24px system-ui, sans-serif";
-      ctx.letterSpacing = "2px";
-      ctx.fillText("RYDR WRAP — 2026", margin, 125);
-
-      // Badge chip and the complete slide copy.
-      const badge = (s.badge || "RYDR WRAP").toUpperCase();
-      ctx.font = "800 18px system-ui, sans-serif";
-      const badgeWidth = Math.min(ctx.measureText(badge).width + 36, canvas.width - margin * 2);
-      roundedRect(margin, 235, badgeWidth, 42, 21);
-      ctx.fillStyle = accent;
-      ctx.fill();
-      ctx.fillStyle = isLime ? "#b8e956" : "#0b1f14";
-      ctx.fillText(badge, margin + 18, 263);
-
-      ctx.fillStyle = foreground;
-      ctx.font = "800 22px system-ui, sans-serif";
-      ctx.letterSpacing = "3px";
-      ctx.fillText(s.kicker.toUpperCase(), margin, 345);
-
-      ctx.letterSpacing = "-2px";
-      ctx.font = "900 76px system-ui, sans-serif";
-      const heroText = typeof s.countTo === "number"
-        ? `${formatIdNumber(s.countTo)}${s.suffix || ""}`
-        : (s.heroText || "");
-      ctx.fillText(heroText, margin, 485, canvas.width - margin * 2);
-
-      ctx.letterSpacing = "0px";
-      ctx.font = "400 28px system-ui, sans-serif";
-      drawWrappedText(s.sub, margin, 555, canvas.width - margin * 2, 42);
-
-      // The moving ribbon and footer are part of the HTML slide design too.
-      ctx.save();
-      ctx.translate(canvas.width / 2, 1010);
-      ctx.rotate(-2 * Math.PI / 180);
-      ctx.fillStyle = accent;
-      ctx.fillRect(-canvas.width / 2, -26, canvas.width, 58);
-      ctx.fillStyle = isLime ? "#b8e956" : "#0b1f14";
-      ctx.font = "800 20px system-ui, sans-serif";
-      ctx.letterSpacing = "2px";
-      const ribbonText = `${s.ribbon} ${s.ribbon}`;
-      ctx.fillText(ribbonText, -canvas.width / 2 + margin, 10);
-      ctx.restore();
-
-      ctx.fillStyle = foreground;
-      ctx.font = "700 20px system-ui, sans-serif";
-      ctx.letterSpacing = "0px";
-      ctx.fillText(`SLIDE ${currentIndex + 1} / ${slides.length}`, margin, 1170);
-      ctx.font = "500 18px system-ui, sans-serif";
-      ctx.textAlign = "right";
-      ctx.fillText("RYDR WRAP 2026", canvas.width - margin, 1170);
-      ctx.textAlign = "left";
-
-      const dataUrl = canvas.toDataURL("image/png");
+    async function exportSlidePng() {
+      if (isExporting) return;
+      isExporting = true;
       const fileName = `rydr_wrap_slide_${currentIndex + 1}`;
+      const status = document.getElementById("statusText");
 
-      if (window.WrapBridge && typeof window.WrapBridge.postMessage === "function") {
-        window.WrapBridge.postMessage(JSON.stringify({
-          type: "save_image",
-          name: fileName,
-          base64: dataUrl
-        }));
-        document.getElementById("statusText").textContent = "Mengirim ke Flutter...";
-      } else {
-        const a = document.createElement("a");
-        a.href = dataUrl;
-        a.download = `${fileName}.png`;
-        a.click();
-        document.getElementById("statusText").textContent = "PNG diunduh (mode web)";
+      try {
+        if (typeof window.html2canvas !== "function") {
+          throw new Error("Renderer gambar HTML belum siap.");
+        }
+
+        // Capture the real HTML stage instead of drawing a simplified imitation.
+        // This preserves the active slide layout, styles, progress bars and ribbon.
+        const stage = document.getElementById("stage");
+        const canvas = await window.html2canvas(stage, {
+          backgroundColor: null,
+          scale: 2,
+          useCORS: true,
+          allowTaint: false,
+          logging: false,
+          width: stage.clientWidth,
+          height: stage.clientHeight,
+          windowWidth: document.documentElement.clientWidth,
+          windowHeight: document.documentElement.clientHeight,
+          onclone: (clonedDocument) => {
+            const clonedStage = clonedDocument.getElementById("stage");
+            if (clonedStage) clonedStage.classList.add("paused-anim");
+          }
+        });
+        const dataUrl = canvas.toDataURL("image/png");
+
+        if (window.WrapBridge && typeof window.WrapBridge.postMessage === "function") {
+          window.WrapBridge.postMessage(JSON.stringify({
+            type: "save_image",
+            name: fileName,
+            base64: dataUrl
+          }));
+          status.textContent = "Mengirim ke Flutter...";
+        } else {
+          const a = document.createElement("a");
+          a.href = dataUrl;
+          a.download = `${fileName}.png`;
+          a.click();
+          status.textContent = "PNG diunduh";
+        }
+      } catch (error) {
+        console.error("[RYDR Wrap] Gagal membuat PNG:", error);
+        status.textContent = "Gagal membuat PNG. Coba lagi.";
+      } finally {
+        isExporting = false;
       }
     }
 
